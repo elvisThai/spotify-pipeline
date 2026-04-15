@@ -1,0 +1,1 @@
+-- Define PostgreSQL tables here
