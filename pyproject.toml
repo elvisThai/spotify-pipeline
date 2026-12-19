@@ -1,8 +1,27 @@
 [project]
 name = "spotify-pipeline"
 version = "0.1.0"
-description = "Project skeleton for a Spotify ETL and data validation pipeline"
+description = "Spotify ETL and data validation pipeline: Python, Pandas, PostgreSQL and Power BI"
+readme = "README.md"
 requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+    "psycopg[binary]>=3.1",
+    "python-dotenv>=1.0",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["UP017"]

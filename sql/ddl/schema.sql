@@ -1,4 +1,4 @@
--- PostgreSQL schema
+-- PostgreSQL schema for the Spotify pipeline. Safe to run more than once.
 
 CREATE TABLE IF NOT EXISTS artists (
     artist_id BIGSERIAL PRIMARY KEY,
@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS albums (
     release_date DATE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Album names are not unique on their own ("Greatest Hits"), so albums are
+-- keyed by (album_name, artist_id). ALTER keeps existing databases in step.
+ALTER TABLE albums ADD COLUMN IF NOT EXISTS artist_id BIGINT REFERENCES artists(artist_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_albums_name_artist
+    ON albums (album_name, artist_id);
 
 CREATE TABLE IF NOT EXISTS songs (
     song_id BIGSERIAL PRIMARY KEY,
@@ -77,3 +84,36 @@ CREATE INDEX IF NOT EXISTS idx_songs_artist_id
 
 CREATE INDEX IF NOT EXISTS idx_songs_album_id
     ON songs (album_id);
+
+-- ---------------------------------------------------------------------------
+-- Pipeline audit tables
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS etl_runs (
+    run_id BIGSERIAL PRIMARY KEY,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    finished_at TIMESTAMPTZ,
+    status TEXT NOT NULL DEFAULT 'running'
+        CHECK (status IN ('running', 'succeeded', 'failed')),
+    source TEXT,
+    rows_extracted INTEGER,
+    rows_quarantined INTEGER,
+    rows_loaded INTEGER,
+    details JSONB
+);
+
+CREATE TABLE IF NOT EXISTS data_quality_results (
+    result_id BIGSERIAL PRIMARY KEY,
+    run_id BIGINT NOT NULL REFERENCES etl_runs(run_id) ON DELETE CASCADE,
+    table_name TEXT NOT NULL,
+    check_name TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info')),
+    failed_rows INTEGER NOT NULL CHECK (failed_rows >= 0),
+    total_rows INTEGER NOT NULL CHECK (total_rows >= 0),
+    message TEXT,
+    sample JSONB,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_dq_results_run_id
+    ON data_quality_results (run_id);
