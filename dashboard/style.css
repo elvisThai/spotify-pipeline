@@ -1,0 +1,28 @@
+/* Only what Streamlit's theme options can't do. */
+.block-container { max-width: 1120px; padding-top: 5rem; padding-bottom: 4rem; }
+.stAppToolbar { max-width: 1008px; margin: 0 auto; }
+.st-key-record svg { max-width: 100%; height: auto; }
+
+.block-container .facts { margin: 0; padding: 0; font-size: 0.95rem; }
+.facts div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.7rem 0;
+             border-bottom: 1px solid #e4e4e2; }
+.facts div:first-child { border-top: 1px solid #191919; }
+.facts dt { color: #6b6b6b; font-weight: 400; white-space: nowrap; }
+.facts dd { margin: 0; text-align: right; font-weight: 600; }
+.facts small { display: block; font-size: 0.85rem; font-weight: 400; color: #6b6b6b; }
+
+.ledger dd { font-variant-numeric: tabular-nums; }
+.ledger div:last-child { border-top: 1px solid #191919; border-bottom: 3px double #191919; }
+.ledger div:last-child dt { color: #191919; font-weight: 600; }
+
+.side { border-top: 6px solid #d6431a; padding-top: 0.9rem; }
+.side header { display: flex; justify-content: space-between; align-items: baseline; }
+.side h3 { padding: 0; margin: 0; font-size: 1.25rem; }
+.side header span { color: #6b6b6b; font-variant-numeric: tabular-nums; }
+.side p { color: #6b6b6b; margin: 0.2rem 0 0.9rem; font-size: 0.9rem; }
+.side ol { list-style: none; margin: 0; padding: 0; counter-reset: track; font-size: 0.95rem; }
+.side li { counter-increment: track; display: grid; grid-template-columns: 2.2rem 1fr auto;
+           padding: 0.45rem 0; margin: 0; border-bottom: 1px solid #e4e4e2; }
+.side li::before { content: attr(data-side) counter(track); color: #6b6b6b; font-size: 0.85rem; padding-top: 0.1rem; }
+.side li small { display: block; color: #6b6b6b; font-size: 0.85rem; }
+.side li time { color: #6b6b6b; font-variant-numeric: tabular-nums; }
