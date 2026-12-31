@@ -138,7 +138,7 @@ def validate_listens(
     inconsistent = variants[(variants[["names", "artists", "albums"]] > 1).any(axis=1)]
     report.add(CheckResult(
         "listens", "inconsistent_track_metadata", WARNING, len(inconsistent), len(variants),
-        "track URIs seen with more than one name/artist/album; harmonised in transform",
+        "same URI, different names; harmonised in transform",
         [{"track_uri": u} for u in inconsistent.index[:3]],
     ))
 

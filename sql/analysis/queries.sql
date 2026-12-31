@@ -58,7 +58,8 @@ GROUP BY grp
 ORDER BY days DESC, streak_start
 LIMIT 5;
 
--- 7. Listening sessions: a new session starts after 30 minutes of silence
+-- 7. Listening sessions: a new session starts after 30 minutes of silence.
+--    played_at is when a play ended, so its start is played_at minus ms_played.
 WITH ordered AS (
     SELECT played_at, ms_played,
            LAG(played_at) OVER (ORDER BY played_at) AS prev_played_at
@@ -66,7 +67,8 @@ WITH ordered AS (
 ),
 flagged AS (
     SELECT *, CASE WHEN prev_played_at IS NULL
-                     OR played_at - prev_played_at > INTERVAL '30 minutes'
+                     OR played_at - ms_played * INTERVAL '1 millisecond' - prev_played_at
+                        > INTERVAL '30 minutes'
                    THEN 1 ELSE 0 END AS new_session
     FROM ordered
 ),

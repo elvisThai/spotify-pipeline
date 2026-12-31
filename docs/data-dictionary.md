@@ -90,7 +90,7 @@ All timestamps are `TIMESTAMPTZ` stored in UTC. Surrogate keys are `BIGSERIAL`.
 
 | View | Grain | Key columns |
 |---|---|---|
-| `vw_listening_fact` | one play | dates/hour/day, minutes_played, is_stream (≥30s), skipped, platform, track, artist, album, release_year, completion_ratio |
+| `vw_listening_fact` | one play | dates/hour/day, minutes_played, is_stream (≥30s), skipped, platform, track, artist, album, release_year, completion_ratio, spotify_track_uri |
 | `vw_daily_listening` | day | plays, streams, minutes, unique tracks/artists |
 | `vw_artist_summary` | artist | plays, minutes, unique tracks, skip rate, first/last played |
 | `vw_track_summary` | song | plays, minutes, skip rate, average completion |
@@ -105,4 +105,5 @@ All timestamps are `TIMESTAMPTZ` stored in UTC. Surrogate keys are `BIGSERIAL`.
 - **Stream:** a play of 30 seconds or more (Spotify's royalty threshold).
 - **Skip rate:** share of plays with `skipped = true`, among plays where the flag is known.
 - **Completion ratio:** `ms_played / duration_ms`, capped at 1.
-- **Session** (in `queries.sql`): consecutive plays with gaps of 30 minutes or less.
+- **Session:** consecutive plays with 30 minutes of silence or less between them, measured from
+  the end of one play to the start of the next. `queries.sql` and the dashboard use the same rule.

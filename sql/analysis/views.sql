@@ -1,4 +1,4 @@
--- Reporting views for Power BI (and ad-hoc SQL). Applied by `init-db` and on
+-- Reporting views for the dashboard and ad-hoc SQL. Applied by `init-db` and on
 -- every pipeline run. A "stream" follows Spotify's convention: 30s or more.
 
 CREATE OR REPLACE VIEW vw_listening_fact AS
@@ -28,7 +28,8 @@ SELECT
     s.popularity,
     s.explicit,
     CASE WHEN s.duration_ms > 0
-         THEN LEAST(lh.ms_played::numeric / s.duration_ms, 1) END AS completion_ratio
+         THEN LEAST(lh.ms_played::numeric / s.duration_ms, 1) END AS completion_ratio,
+    s.spotify_track_uri
 FROM listening_history lh
 JOIN songs s    ON s.song_id = lh.song_id
 JOIN artists a  ON a.artist_id = s.artist_id
