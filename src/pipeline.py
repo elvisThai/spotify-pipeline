@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
 
     gen = sub.add_parser("generate-sample", help="write a synthetic Spotify export")
     gen.add_argument("--out", type=Path, default=RAW_DIR)
-    gen.add_argument("--plays", type=int, default=4000)
+    gen.add_argument("--plays", type=int, default=9000)
     gen.add_argument("--seed", type=int, default=42)
 
     sub.add_parser("init-db", help="create tables and reporting views")

@@ -5,11 +5,16 @@ shaped like :func:`src.extract.spotify_api.build_metadata`. A small share of
 records is deliberately broken (duplicates, nulls, bad URIs, inconsistent
 artist spelling, future timestamps, podcasts) to exercise the validation step.
 All names are invented.
+
+Listening follows a few habits rather than uniform noise: artists come in and
+out of rotation, some sessions stay on one artist, evenings are busiest, and
+most skips happen in the first seconds of a track.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import random
 import string
 from datetime import datetime, timedelta, timezone
@@ -34,13 +39,16 @@ _PLATFORMS = [
     "web_player windows 10;chrome 119.0.0.0;desktop",
     "Partner sonos_speaker",
 ]
+_PLATFORM_WEIGHTS = [5, 3, 2, 1, 1, 1]
+_HOUR_WEIGHTS = [2, 1, 1, 0, 0, 1, 3, 7, 9, 5, 4, 4, 5, 4, 3, 4, 6, 9, 10, 9, 12, 13, 9, 4]
+_MONTH_WEIGHTS = [8, 7, 7, 6, 5, 7, 9, 9, 6, 7, 9, 10]
 
 
 def _spotify_id(rng: random.Random) -> str:
     return "".join(rng.choices(string.ascii_letters + string.digits, k=22))
 
 
-def build_catalogue(rng: random.Random, n_artists: int = 24, tracks_per_artist: tuple[int, int] = (3, 8)):
+def build_catalogue(rng: random.Random, n_artists: int = 40, tracks_per_artist: tuple[int, int] = (3, 8)):
     artists, tracks = [], []
     used_names: set[str] = set()
     while len(artists) < n_artists:
@@ -98,36 +106,61 @@ def _audio_features(rng: random.Random, track: dict) -> dict:
     }
 
 
+def _rotation(rng: random.Random, artists: list[dict], days: int) -> dict[str, list[tuple[float, float]]]:
+    """One or two (peak day, width in days) phases per artist."""
+    return {
+        a["artist_name"]: [(rng.uniform(0, days), rng.uniform(8, 60)) for _ in range(rng.randint(1, 2))]
+        for a in artists
+    }
+
+
+def _track_weights(tracks: list[dict], phases: dict[str, list[tuple[float, float]]], day: int) -> list[float]:
+    boost = {
+        name: 0.08 + sum(3 * math.exp(-(((day - peak) / width) ** 2)) for peak, width in spans)
+        for name, spans in phases.items()
+    }
+    return [t["weight"] * boost[t["artist_name"]] for t in tracks]
+
+
 def generate_sample(
     out_dir: Path,
-    n_plays: int = 4000,
+    n_plays: int = 9000,
     seed: int = 42,
-    start: datetime = datetime(2025, 1, 1, tzinfo=timezone.utc),
-    days: int = 365,
+    start: datetime = datetime(2024, 1, 1, tzinfo=timezone.utc),
+    days: int = 730,
 ) -> dict[str, Path]:
     rng = random.Random(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
     artists, tracks = build_catalogue(rng)
-    weights = [t["weight"] for t in tracks]
+    phases = _rotation(rng, artists, days)
+    skip_rate = {t["track_uri"]: rng.betavariate(1.2, 5) for t in tracks}
     countries = ["US"] * 8 + ["CA", "GB", "MX"]
-    platform_weights = [5, 3, 2, 1, 1, 1]
+    calendar = [start + timedelta(days=d) for d in range(days)]
+    day_weights = [_MONTH_WEIGHTS[d.month - 1] * rng.uniform(0.2, 1) for d in calendar]
 
-    hour_weights = [1, 1, 1, 1, 1, 1, 2, 3, 4, 4, 4, 4, 5, 5, 4, 4, 5, 6, 7, 8, 8, 7, 5, 3]
     plays = []
+    busy: set[tuple[int, int]] = set()  # (day, hour) already taken by a session
     while len(plays) < n_plays:
-        # Plays come in sessions: a few to a few dozen tracks back to back,
-        # on one device, with evenings busier than early mornings.
-        day = start + timedelta(days=rng.randrange(days))
-        ts = day.replace(hour=rng.choices(range(24), weights=hour_weights)[0],
-                         minute=rng.randrange(60), second=rng.randrange(60))
-        platform = rng.choices(_PLATFORMS, weights=platform_weights)[0]
+        # Plays come in sessions: a few to a few dozen tracks back to back on one device.
+        day = rng.choices(range(days), weights=day_weights)[0]
+        hour = rng.choices(range(24), weights=_HOUR_WEIGHTS)[0]
+        slots = {divmod(day * 24 + hour + h, 24) for h in range(3)}  # the longest session is under 3 hours
+        if slots & busy:
+            continue
+        busy |= slots
+        ts = calendar[day].replace(hour=hour, minute=rng.randrange(60), second=rng.randrange(60))
+        weights = _track_weights(tracks, phases, day)
+        if rng.random() < 0.25:  # stay on one artist
+            focus = rng.choices(tracks, weights=weights)[0]["artist_name"]
+            weights = [w if t["artist_name"] == focus else 0 for w, t in zip(weights, tracks, strict=True)]
+        platform = rng.choices(_PLATFORMS, weights=_PLATFORM_WEIGHTS)[0]
         country = rng.choice(countries)
         shuffle = rng.random() < 0.5
         for _ in range(min(rng.randint(3, 25), n_plays - len(plays))):
             t = rng.choices(tracks, weights=weights)[0]
-            skipped = rng.random() < 0.22
-            ms = (rng.randint(1_000, 30_000) if skipped
-                  else rng.randint(int(t["duration_ms"] * 0.8), t["duration_ms"]))
+            skipped = rng.random() < skip_rate[t["track_uri"]]
+            ms = (min(1_000 + int(rng.expovariate(1 / 14_000)), t["duration_ms"]) if skipped
+                  else rng.randint(int(t["duration_ms"] * 0.9), t["duration_ms"]))
             ts = ts + timedelta(milliseconds=ms + rng.randint(500, 4000))
             plays.append(
                 {
@@ -184,8 +217,8 @@ def generate_sample(
 
     half = len(plays) // 2
     paths = {
-        "history_0": out_dir / "Streaming_History_Audio_2025_0.json",
-        "history_1": out_dir / "Streaming_History_Audio_2025_1.json",
+        "history_0": out_dir / "Streaming_History_Audio_2024-2025_0.json",
+        "history_1": out_dir / "Streaming_History_Audio_2024-2025_1.json",
         "metadata": out_dir / "metadata_sample.json",
     }
     paths["history_0"].write_text(json.dumps(plays[:half], indent=1), encoding="utf-8")
