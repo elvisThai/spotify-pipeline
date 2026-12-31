@@ -82,10 +82,25 @@ The load is skipped and the run is marked `failed` when either:
 
 ## Reporting layer
 
-`sql/analysis/views.sql` defines the views that Power BI reads.
+`sql/analysis/views.sql` defines the reporting views.
 
-- `vw_listening_fact` is the wide fact table at the grain of one play.
-- The other views are pre-aggregated: daily, artist, track, genre-by-month, heatmap,
-  audio profile and latest data quality.
+- `vw_listening_fact` is the wide fact table at the grain of one play. The dashboard's
+  charts are computed from it.
+- `vw_data_quality_latest` holds the check results of the last run, for the dashboard's
+  data quality page.
+- The rest are pre-aggregated for ad-hoc SQL: daily, artist, track, genre-by-month,
+  heatmap and audio profile.
 
-See [dashboards/README.md](../dashboards/README.md).
+## Dashboard
+
+`streamlit_app.py` sets up the pages and the period filter. The rest is in `dashboard/`:
+
+| File | Responsibility |
+|---|---|
+| `data.py` | The three queries. Plays are cached until a new `run_id` appears, so a pipeline run shows up on the next page load. |
+| `metrics.py` | Every calculation, in plain Pandas with no Streamlit, so it can be unit tested |
+| `charts.py` | Altair charts |
+| `ui.py`, `style.css` | Fact lists, the cassette and the track list. All text is HTML-escaped. |
+| `pages/` | One script per page |
+
+Timestamps are stored in UTC and shown in the browser's timezone.

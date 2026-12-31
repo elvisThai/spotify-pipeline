@@ -1,3 +1,19 @@
+x-app: &app
+  build: .
+  image: spotify-pipeline
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: spotify
+    POSTGRES_USER: spotify
+    POSTGRES_PASSWORD: spotify
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:16
@@ -9,12 +25,24 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./sql/ddl/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./sql/analysis/views.sql:/docker-entrypoint-initdb.d/02_views.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U spotify -d spotify"]
       interval: 5s
       retries: 10
+
+  dashboard:
+    <<: *app
+    ports:
+      - "8501:8501"
+
+  # One-off commands: docker compose run --rm pipeline <command>
+  pipeline:
+    <<: *app
+    entrypoint: ["python", "-m", "src.pipeline"]
+    command: ["run"]
+    profiles: ["pipeline"]
+    volumes:
+      - ./data:/app/data
 
 volumes:
   pgdata:
